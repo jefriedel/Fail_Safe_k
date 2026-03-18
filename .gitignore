@@ -1,0 +1,36 @@
+# --- Mac System Files ---
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon$'\r'
+Icon?
+Icon[[:cntrl:]]
+._*
+
+# --- R/RStudio Files ---
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rproj
+.Rapp.history
+write_ups/
+
+#Original ITSSIM App and Thurka's documentation and Other
+ITSSIM Original/
+Thurka's Files/
+fix_git.sh
+
+# --- Simulation Outputs---
+*.rds
+*.RData
+*.csv
+
+# --- Logs and Temporary Files ---
+*.log
+*.tmp
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
