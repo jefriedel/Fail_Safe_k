@@ -30,6 +30,8 @@ observed_data <-
 # observed_data <- observed_data %>%
 #   mutate(time_recentred = ifelse(phase == "B", time - nA, time))
 
+# Stage 1: Parameter Estimation ----
+
 # Define Theil-Sen Function for Slope and Intercept ----
 
 calculated_data <-
@@ -78,7 +80,9 @@ theil_sen <- function(calculated_data) {
 #     )
 #   })
 
-# Estimate Theil-Sen slope and intercept coefficients for A and B phase data (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+# Estimate Theil-Sen slope and intercept coefficients for A and B phase data 
+# (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+
 actual_ts <- observed_data %>%
   group_by(phase) %>%
   nest() %>%
@@ -90,7 +94,9 @@ actual_ts <- observed_data %>%
 
 # Calculate Standard Error ----
 
-# Resample a set of n coordinates from (Tt, Yt) with replacement (see Step 2: Theil-Sen Standard Errors; Tarlow, 2017)
+# Resample a set of n coordinates from (Tt, Yt) with replacement 
+# (see Step 2: Theil-Sen Standard Errors; Tarlow, 2017)
+
 observed_data <- observed_data %>%
   group_by(phase)
 
@@ -130,7 +136,8 @@ monte_data %>%
 
 # Calculate Error Variance ----
 
-# Extract error residuals from the observed data using the regression equation (see Step 3: Error Variance; Tarlow, 2017)
+# Extract error residuals from the observed data using the regression equation 
+# (see Step 3: Error Variance; Tarlow, 2017)
 
 # Define function
 calculate_error_residuals <- function(Yt, a, b, Tt) {
@@ -157,24 +164,75 @@ error_residuals_results <-
 error_residuals_results <-
   error_residuals_results %>%
   mutate(
-    sd_error_residuals = map_dbl(error_residuals, ~ sd(.))
-  )
+    sd_error_residuals = map_dbl(error_residuals, ~ sd(.)),
+    N = map_dbl(error_residuals,
+            ~ NROW(.))
+  ) %>%
+    # ungroup() %>%
+  mutate(
+    sem_error_residuals = sd_error_residuals / sqrt((sum(N) - 1) * 2)) # Revisit
 
-# Autocorrelation Estimation ----
+# Estimate Autocorrelation ----
 
-error_residuals_results %>%
+autocorrelation_results <- 
+  error_residuals_results %>%
   select(-Intercept, -Slope) %>%
   unnest(c(data, error_residuals)) %>%
-  mutate(error_residuals = (error_residuals / sd_error_residuals)) %>%
+  mutate(error_residuals = (error_residuals / sd(error_residuals))) %>%
   select(-scores) %>%
-  arrange(time_recentred, .by_group = TRUE) %>%
   ungroup() %>%
-  mutate(a_cov = error_residuals * lag(error_residuals),
-         a_var = error_residuals^2) %>%
+  mutate(
+    a_cov = error_residuals * lag(error_residuals),
+    a_var = error_residuals^2) %>%
   summarize(a_cov = sum(a_cov, na.rm = TRUE),
             a_var = sum(a_var),
-            n = n()) %>%
-  mutate(r = (a_cov / a_var) + (4 / n)) # 4 was used because it is number of 
-                                      # estimated parameters in the model 
-                                      # (see Tarlow, 2017)
+            N = n()) %>%
+  mutate(r = (a_cov / a_var) + (4 / N)) %>% # 4 was used because it is number of 
+                                              # estimated parameters in the model 
+                                              # (see Tarlow, 2017)
+  # Calculate Autocorrelation Standard Error ----
+  # (see Step 6: # Autocorrelation Standard Error; Tarlow, 2017)
+  mutate(se_r = r / sqrt( ((N - 2)^2) / ((N^2) * (N - 1)) )
+  )
+
+# Compile Stage 1: Parameter Estimation Results ----
+
+stage_1_results <-
+  actual_ts %>%
+  pivot_longer(
+    cols = -phase,
+    names_to = "variable",
+    values_to = "value"
+  ) %>%
+  bind_rows(
+    error_variance %>%
+      pivot_longer(
+        cols = -phase,
+        names_to = "variable",
+        values_to = "value"
+      )
+  ) %>%
+  bind_rows(
+    autocorrelation_results %>%
+      mutate(phase = "autocorrelation") %>%
+      pivot_longer(
+        cols = -phase,
+        names_to = "variable",
+        values_to = "value"
+      )
+  ) %>%
+  bind_rows(
+error_residuals_results %>%
+  select(c(phase, sd_error_residuals, sem_error_residuals)) %>%
+  pivot_longer(
+    cols = -phase,
+    names_to = "variable",
+    values_to = "value"
+  ))
+
+# Stage 2: Time-Series Simulation ----
+
+stage_1_results %>%
+  separate_wider_delim(cols = variable, delim = "_", too_few = "align_start", names = c("variable", "sd"), too_many = "drop")
+
 
