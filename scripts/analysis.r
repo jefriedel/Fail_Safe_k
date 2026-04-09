@@ -230,14 +230,21 @@ stage_1_results <-
 # Stage 2: Time-Series Simulation ----
 
 simulation_parameters <-
-stage_1_results %>%
-  separate_wider_delim(variable, "_", names = c("variable", "data"), too_few = "align_start") %>%
+  stage_1_results %>%
+  separate_wider_delim(
+    variable,
+    "_",
+    names = c("variable", "data"),
+    too_few = "align_start"
+  ) %>%
   filter(variable != "N") %>%
   filter(!(data %in% c("var", "cov"))) %>%
-  mutate(data = ifelse(variable == "residuals" & data == "sd", "point", data)) %>%
-  mutate(data = case_match(data,
-                           "se" ~ "sd",
-                           "sem" ~ "sd", .default = data)) %>%
+  mutate(
+    data = ifelse(variable == "residuals" & data == "sd", "point", data)
+  ) %>%
+  mutate(
+    data = case_match(data, "se" ~ "sd", "sem" ~ "sd", .default = data)
+  ) %>%
   pivot_wider(names_from = c(variable, data), values_from = value) %>%
   ungroup() %>%
   fill(c(autocor_point, autocor_sd), .direction = "up") %>%
@@ -247,13 +254,24 @@ stage_1_results %>%
 
 # Draw seven coefficients randomly from each of the seven parameter estimates’ distributions (see Step 7: Randomly sample model coeffients; Tarlow, 2017)
 
-simulated_data <-  
-observed_data %>%
+simulated_data <-
+  observed_data %>%
   select(time_recentred, phase) %>%
   left_join(simulation_parameters, by = "phase", relationship = "many-to-many")
 
 simulated_data %>%
   ungroup() %>%
-  mutate(autocor_resid = rnorm(NROW(simulated_data), mean = residuals_point, sd = residuals_sd), .after = phase)
-  
-  
+  mutate(
+    autocor_resid = rnorm(
+      NROW(simulated_data),
+      mean = autocor_point,
+      sd = autocor_sd
+    ),
+    auto_cor_vars = rnorm(
+      NROW(simulated_data),
+      mean = residuals_point,
+      sd = residuals_sd
+    ),
+    ts = autocor_resid * auto_cor_vars,
+    .after = phase
+  )
