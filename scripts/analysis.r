@@ -17,7 +17,9 @@ observed_data <- tibble(
 
 # Create Time Variable ----
 
-# Create re-centred time variable for A and B phase data (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+# Create re-centred time variable for A and B phase data 
+# (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+
 observed_data <-
   observed_data %>%
   group_by(phase) %>%
@@ -38,7 +40,9 @@ calculated_data <-
   observed_data %>%
   filter(phase == "A")
 
-# Define Theil-Sen slope using mblm and intercept using Wilcox (2001) (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+# Define Theil-Sen slope using mblm and intercept using Wilcox (2001) 
+# (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+
 theil_sen <- function(calculated_data) {
   score_sd <- calculated_data %>%
     pull(scores) %>%
@@ -184,8 +188,8 @@ autocorrelation_results <-
     autocor_var = sum(autocor_var),
     N = n()
   ) %>%
-  mutate(autocor_point = (autocor_cov / autocor_var) + (4 / N)) %>% # 4 was used because it is number of
-  # estimated parameters in the model
+  mutate(autocor_point = (autocor_cov / autocor_var) + (4 / N)) %>% 
+  # 4 was used because it is number of estimated parameters in the model
   # (see Tarlow, 2017)
   # Calculate Autocorrelation Standard Error ----
   # (see Step 6: # Autocorrelation Standard Error; Tarlow, 2017)
@@ -250,28 +254,83 @@ simulation_parameters <-
   fill(c(autocor_point, autocor_sd), .direction = "up") %>%
   filter(phase != "autocor")
 
-# Randomly Sample Model Coefficients ----
+# Randomly Sample Model Coefficients and Simulate Autocorrelated Time-Series ----
 
-# Draw seven coefficients randomly from each of the seven parameter estimates’ distributions (see Step 7: Randomly sample model coeffients; Tarlow, 2017)
+# Draw seven coefficients randomly 
+# from each of the seven parameter estimates’ distributions 
+# (see Step 7: Randomly sample model coeffients; Tarlow, 2017)
 
 simulated_data <-
   observed_data %>%
   select(time_recentred, phase) %>%
   left_join(simulation_parameters, by = "phase", relationship = "many-to-many")
 
-simulated_data %>%
+# Generate a time-series of length nB with lag-1 autoregressive error equal to
+# the randomly sampled r1 value using Manolov and Solanos (2008, 2009, 2012, 2013)
+# (see Step 8: Simulate autocorrelated time-series; Tarlow, 2017)
+
+# Add Variance to Simulated Time-Series ----
+
+# Calculate residuals for the null model and experimental model by multiplying
+# the simulated time-series by the simulated standard deviation terms
+# (see Step 9: Add variance to simulated time-series; Tarlow, 2017)
+
+simulated_data <-
+  simulated_data %>%
   ungroup() %>%
   mutate(
     autocor_resid = rnorm(
       NROW(simulated_data),
       mean = autocor_point,
       sd = autocor_sd
-    ),
-    auto_cor_vars = rnorm(
-      NROW(simulated_data),
+    )) %>%
+    group_by(phase) %>%
+    mutate(
+      auto_cor_vars = rnorm(
+      n = 1,
+      # n_group_rows()
       mean = residuals_point,
       sd = residuals_sd
     ),
     ts = autocor_resid * auto_cor_vars,
     .after = phase
   )
+
+# Add Slope and Intercept to Simulated Time-Series ----
+
+# Calculate simulated null model estimations and regression model estimations
+# using the regression equation in Step 3 and the simulated intercept and slope terms
+# (see Step 10: Add slope and intercept to simulated time-series; Tarlow, 2017)
+
+simulated_data <-
+  simulated_data %>%
+  group_by(phase) %>%
+   mutate(
+     rand_slope = 
+       rnorm(
+       n = 1,
+       # n_group_rows()
+       mean = slope_point,
+       sd = slope_sd
+     ),
+     rand_intercept =
+       rnorm(
+         n = 1,
+         # n_group_rows()
+         mean = intercept_point,
+         sd = intercept_sd
+       ),
+     ts_Y = rand_intercept +
+      rand_slope * ts,
+  .after = phase
+) 
+
+# Calculate Means of Simulated Time-Series ----
+
+# (see Step 11: Calculate means of simulated time-series; Tarlow, 2017)
+
+simulated_data <-
+  simulated_data %>%
+    group_by(phase) %>%
+    summarise(
+    mean_ts_Y = mean(ts_Y))
