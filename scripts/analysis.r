@@ -3,7 +3,7 @@ library(mblm)
 library(furrr)
 library(future)
 
-#Prep for parallel processing----
+# # Prep for parallel processing----
 
 # my_strategy <- if (.Platform$OS.type == "windows") {
 #   future::multisession
@@ -11,11 +11,9 @@ library(future)
 #   future::multicore
 # }
 
-my_strategy <- future::multisession
+# n_workers <- max(1, parallel::detectCores() - 1)
 
-n_workers <- max(1, parallel::detectCores() - 1)
-
-future::plan(strategy = my_strategy, workers = n_workers)
+# future::plan(strategy = my_strategy, workers = n_workers)
 
 # Define Fail Safe k Function ----
 
@@ -136,26 +134,40 @@ monte_data <-
 # library(tictoc)
 
 # tic()
-# # monte_data <-
-# monte_data %>%
+# monte_data_test <-
+#   monte_data %>%
 #   mutate(theil_sen = map(data, ~ theil_sen(.))) %>%
 #   unnest_wider(theil_sen)
 # toc()
 
 # tic()
-# # monte_data <-
-# monte_data %>%
+# monte_data_test2 <-
+#   monte_data %>%
 #   mutate(
 #     model_fit = future_map(
 #       .x = data,
-#       .f = ~ theil_sen(.x),
+#       .f = theil_sen,
 #       .options = furrr_options(
 #         seed = TRUE,
-#         packages = c("tidyverse", "mblm"),
-#         globals = TRUE
+#         packages = c("dplyr", "purrr", "mblm"),
+#         globals = "theil_sen",
+#         chunk_size = 100
 #       ),
 #       .progress = TRUE
 #     )
+#   ) %>%
+#   unnest_wider(model_fit)
+# toc()
+
+# tic()
+# monte_data_test2 <-
+#   monte_data %>%
+#   mutate(
+#     model_fit = future_map(
+#       data,
+#       theil_sen
+#     ),
+#     .progress = TRUE
 #   ) %>%
 #   unnest_wider(model_fit)
 # toc()
