@@ -34,3 +34,18 @@ fix_git.sh
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+.Renviron
+
+# Added by cargo
+
+/target
+
+# Rust / Cargo
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# Rust / Cargo
+/target/
+**/*.rs.bk
+Cargo.lock
