@@ -131,14 +131,14 @@ monte_data <-
   nest()
 
 # #Trying to figure out parallel processing here
-# library(tictoc)
+library(tictoc)
 
-# tic()
-# monte_data_test <-
-#   monte_data %>%
-#   mutate(theil_sen = map(data, ~ theil_sen(.))) %>%
-#   unnest_wider(theil_sen)
-# toc()
+tic()
+monte_data <-
+  monte_data %>%
+  mutate(theil_sen = map(data, ~ theil_sen(.))) %>%
+  unnest_wider(theil_sen)
+toc()
 
 # tic()
 # monte_data_test2 <-
@@ -292,10 +292,10 @@ stage_1_results <-
 # Stage 2: Time-Series Simulation ----
 
 # For testing function below
-params <- stage_1_results
-data <- observed_data
+# params <- stage_1_results
+# data <- observed_data
 
-rm(stage_1_results, observed_data)
+# rm(stage_1_results, observed_data)
 
 #Finding mean for each condition was wrapped in a function so
 #that it could be more easily looped in a MC
