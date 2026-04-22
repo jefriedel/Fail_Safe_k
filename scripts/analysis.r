@@ -292,8 +292,8 @@ stage_1_results <-
 # Stage 2: Time-Series Simulation ----
 
 # For testing function below
-# params <- stage_1_results
-# data <- observed_data
+params <- stage_1_results
+data <- observed_data
 
 # rm(stage_1_results, observed_data)
 
@@ -419,7 +419,32 @@ sim_autots(stage_1_results, observed_data)
 
 #Parallell processing of samples----
 
+effect_size_calc <-
+observed_data %>%
+  group_by(phase) %>%
+  tally() %>%
+  mutate(phase = recode(phase, "A" = "null_n", "B" = "exp_n")) %>%
+  pivot_wider(names_from = phase, values_from = n)
+
 tibble(ts_MC = 1:1e1) %>%
+  group_by(ts_MC) %>%
   mutate(
-    MC = sim_autots(stage_1_results, observed_data)
-  )
+    MC = map(ts_MC, ~ sim_autots(stage_1_results, observed_data))
+  ) %>%
+  unnest(MC) %>%
+  ungroup() %>%
+  summarise(mean_null = mean(`mean_TS_A`), mean_experimental = mean(`mean_TS_B`),
+            sd_null = sd(`mean_TS_A`), sd_experimental = sd(`mean_TS_B`)) %>%
+  bind_cols(effect_size_calc) %>%
+  mutate(unstan_d = mean_experimental - mean_null,
+         num_left = (null_n - 1)*(sd_null^2), 
+         num_right = (exp_n - 1)*(sd_experimental^2),
+         denom = (null_n + exp_n - 2),
+         s_within = sqrt((num_left + num_right) / denom),
+         stan_d = (unstan_d / s_within)
+         ) %>%
+  select(-c(num_left, num_right, denom)) %>%
+  mutate(fail_safe_k = fail_safe_k(kb = exp_n, do = stan_d))
+
+
+
