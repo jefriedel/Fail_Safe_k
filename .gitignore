@@ -20,7 +20,7 @@ write_ups/
 ITSSIM Original/
 Thurka's Files/
 fix_git.sh
-*.testing.r
+*testing.r
 
 # --- Simulation Outputs---
 *.rds
