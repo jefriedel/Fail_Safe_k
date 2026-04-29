@@ -37,6 +37,8 @@ fix_git.sh
 !.vscode/extensions.json
 .Renviron
 
+#C++ things
+.clangd
 # Added by cargo
 
 /target
