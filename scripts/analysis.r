@@ -1,7 +1,9 @@
 library(tidyverse)
 library(mblm)
-library(furrr)
-library(future)
+library(Rcpp)
+
+#Import C++ functions-----
+sourceCpp("./scripts/theil_sen.cpp")
 
 # # Prep for parallel processing----
 
@@ -15,7 +17,7 @@ library(future)
 
 # future::plan(strategy = my_strategy, workers = n_workers)
 
-# Define Fail Safe k Function ----
+# Define Fail Safe k Function -----
 
 fail_safe_k <- function(kb, do, dc = -1.10) {
   kFS <- (kb * (do - dc)) / dc
@@ -37,22 +39,22 @@ observed_data <- tibble(
 observed_data <-
   observed_data %>%
   group_by(phase) %>%
-  mutate(time_recentred = row_number())
+  mutate(time_recentered = row_number())
 
 # nA <-observed_data %>%
 #   filter(phase == "A") %>%
 #   NROW()
 #
 # observed_data <- observed_data %>%
-#   mutate(time_recentred = ifelse(phase == "B", time - nA, time))
+#   mutate(time_recentered = ifelse(phase == "B", time - nA, time))
 
 # Stage 1: Parameter Estimation ----
 
-# Define Theil-Sen Function for Slope and Intercept ----
-
-calculated_data <-
-  observed_data %>%
-  filter(phase == "A")
+# # Define Theil-Sen Function for Slope and Intercept ----
+#
+# calculated_data <-
+#   observed_data %>%
+#   filter(phase == "A")
 
 # Define Theil-Sen slope using mblm and intercept using Wilcox (2001)
 # (see Step 1: Theil-Sen Regression; Tarlow, 2017)
@@ -68,11 +70,11 @@ theil_sen <- function(calculated_data) {
       pluck("scores", 1)
   } else {
     theil_sen_model <-
-      mblm(scores ~ time_recentred, data = calculated_data, repeated = FALSE)
+      mblm(scores ~ time_recentered, data = calculated_data, repeated = FALSE)
     b <- as.numeric(coef(theil_sen_model)[2])
 
     a <- median(calculated_data$scores) -
-      b * median(calculated_data$time_recentred)
+      b * median(calculated_data$time_recentered)
   }
 
   return(c(intercept_point = a, slope_point = b))
@@ -80,14 +82,18 @@ theil_sen <- function(calculated_data) {
 
 # Estimate Theil-Sen slope and intercept coefficients for A and B phase data
 # (see Step 1: Theil-Sen Regression; Tarlow, 2017)
+#Based on speed of C++, calculates all slopes, not random with replacement
 
 actual_ts <-
   observed_data %>%
   group_by(phase) %>%
   nest() %>%
-  mutate(theil_sen = map(data, ~ theil_sen(.))) %>%
+  mutate(
+    theil_sen = map(data, ~ theil_sen_cpp(.x$time_recentered, .x$scores))
+  ) %>%
   unnest_wider(theil_sen) %>%
-  select(-data)
+  select(-data) %>%
+  rename("intercept_point" = "intercept", "slope_point" = "slope")
 
 # Calculate Standard Error ----
 
@@ -124,40 +130,33 @@ monte_data <-
       ~ slice_sample(.x, n = .y * runs, replace = TRUE)
     )
   ) %>%
-  select(-data) %>%
+  select(-data) %>% #removed for simplicity
   unnest(simulation) %>%
   mutate(run = ceiling(row_number() / n)) %>%
   group_by(phase, run) %>%
   nest()
 
-# #Trying to figure out parallel processing here
-library(tictoc)
-
-tic()
-monte_data <-
-  monte_data %>%
-  mutate(theil_sen = map(data, ~ theil_sen(.))) %>%
-  unnest_wider(theil_sen)
-toc()
+# tic()
+# # monte_data <-
+# monte_data %>%
+#   mutate(theil_sen = map(data, ~ theil_sen(.))) %>%
+#   unnest_wider(theil_sen)
+# toc() #~20 sec on battery
 
 # tic()
-# monte_data_test2 <-
-#   monte_data %>%
-#   mutate(
-#     model_fit = future_map(
-#       .x = data,
-#       .f = theil_sen,
-#       .options = furrr_options(
-#         seed = TRUE,
-#         packages = c("dplyr", "purrr", "mblm"),
-#         globals = "theil_sen",
-#         chunk_size = 100
-#       ),
-#       .progress = TRUE
-#     )
-#   ) %>%
-#   unnest_wider(model_fit)
-# toc()
+monte_data <-
+  monte_data %>%
+  mutate(
+    theil_sen = map(
+      data,
+      ~ theil_sen_cpp(
+        as.numeric(.x$time_recentered),
+        .x$scores
+      )
+    )
+  ) %>%
+  unnest_wider(theil_sen)
+# toc() #1.4 sec on battery
 
 # tic()
 # monte_data_test2 <-
@@ -182,6 +181,7 @@ toc()
 
 error_variance <-
   monte_data %>%
+  rename("intercept_point" = "intercept", "slope_point" = "slope") %>%
   group_by(phase) %>%
   summarize(slope_sd = sd(slope_point), intercept_sd = sd(intercept_point))
 
@@ -209,13 +209,12 @@ residuals_results <-
         .x$scores,
         intercept_point,
         slope_point,
-        .x$time_recentred
+        .x$time_recentered
       )
     )
   )
 
 # Calculate standard deviation of error residuals by phase
-
 residuals_results <-
   residuals_results %>%
   mutate(
@@ -291,160 +290,166 @@ stage_1_results <-
 
 # Stage 2: Time-Series Simulation ----
 
-# For testing function below
-params <- stage_1_results
-data <- observed_data
+# # For testing function below
+# params <- stage_1_results
+# data <- observed_data
 
 # rm(stage_1_results, observed_data)
 
-#Finding mean for each condition was wrapped in a function so
-#that it could be more easily looped in a MC
-sim_autots <- function(params, data) {
-  params <-
-    params %>%
-    separate_wider_delim(
-      variable,
-      "_",
-      names = c("variable", "data"),
-      too_few = "align_start"
-    ) %>%
-    filter(variable != "N") %>%
-    filter(!(data %in% c("var", "cov"))) %>%
-    mutate(
-      data = ifelse(variable == "residuals" & data == "sd", "point", data)
-    ) %>%
-    mutate(
-      data = case_match(data, "se" ~ "sd", "sem" ~ "sd", .default = data)
-    ) %>%
-    pivot_wider(names_from = c(variable, data), values_from = value) %>%
-    ungroup() %>%
-    fill(c(autocor_point, autocor_sd), .direction = "up") %>%
-    filter(phase != "autocor")
+#-------------------------------------------------
+#Look at this whole thing as a C++ function-------
+#-------------------------------------------------
 
-  # Randomly Sample Model Coefficients and Simulate Autocorrelated Time-Series ----
+# #Finding mean for each condition was wrapped in a function so
+# #that it could be more easily looped in a MC
+# sim_autots <- function(params, data) {
+#   params <-
+#     params %>%
+#     separate_wider_delim(
+#       variable,
+#       "_",
+#       names = c("variable", "data"),
+#       too_few = "align_start"
+#     ) %>%
+#     filter(variable != "N") %>%
+#     filter(!(data %in% c("var", "cov"))) %>%
+#     mutate(
+#       data = ifelse(variable == "residuals" & data == "sd", "point", data)
+#     ) %>%
+#     mutate(
+#       data = case_match(data, "se" ~ "sd", "sem" ~ "sd", .default = data)
+#     ) %>%
+#     pivot_wider(names_from = c(variable, data), values_from = value) %>%
+#     ungroup() %>%
+#     fill(c(autocor_point, autocor_sd), .direction = "up") %>%
+#     filter(phase != "autocor")
 
-  # Draw seven coefficients randomly
-  # from each of the seven parameter estimates’ distributions
-  # (see Step 7: Randomly sample model coeffients; Tarlow, 2017)
+#   # Randomly Sample Model Coefficients and Simulate Autocorrelated Time-Series ----
 
-  data <-
-    data %>%
-    select(time_recentred, phase) %>%
-    left_join(
-      params,
-      by = "phase",
-      relationship = "many-to-many"
-    )
+#   # Draw seven coefficients randomly
+#   # from each of the seven parameter estimates’ distributions
+#   # (see Step 7: Randomly sample model coeffients; Tarlow, 2017)
 
-  # Generate a time-series of length nB with lag-1 autoregressive error equal to
-  # the randomly sampled r1 value using Manolov and Solanos (2008, 2009, 2012, 2013)
-  # (see Step 8: Simulate autocorrelated time-series; Tarlow, 2017)
+#   data <-
+#     data %>%
+#     select(time_recentered, phase) %>%
+#     left_join(
+#       params,
+#       by = "phase",
+#       relationship = "many-to-many"
+#     )
 
-  # Add Variance to Simulated Time-Series ----
+#   # Generate a time-series of length nB with lag-1 autoregressive error equal to
+#   # the randomly sampled r1 value using Manolov and Solanos (2008, 2009, 2012, 2013)
+#   # (see Step 8: Simulate autocorrelated time-series; Tarlow, 2017)
 
-  # Calculate residuals for the null model and experimental model by multiplying
-  # the simulated time-series by the simulated standard deviation terms
-  # (see Step 9: Add variance to simulated time-series; Tarlow, 2017)
+#   # Add Variance to Simulated Time-Series ----
 
-  data <-
-    data %>%
-    ungroup() %>%
-    mutate(
-      autocor_resid = rnorm(
-        NROW(data),
-        mean = autocor_point,
-        sd = autocor_sd
-      )
-    ) %>%
-    group_by(phase) %>%
-    mutate(
-      auto_cor_vars = rnorm(
-        n = 1,
-        # n_group_rows()
-        mean = residuals_point,
-        sd = residuals_sd
-      ),
-      ts = autocor_resid * auto_cor_vars,
-      .after = phase
-    )
+#   # Calculate residuals for the null model and experimental model by multiplying
+#   # the simulated time-series by the simulated standard deviation terms
+#   # (see Step 9: Add variance to simulated time-series; Tarlow, 2017)
 
-  # Add Slope and Intercept to Simulated Time-Series ----
+#   data <-
+#     data %>%
+#     ungroup() %>%
+#     mutate(
+#       autocor_resid = rnorm(
+#         NROW(data),
+#         mean = autocor_point,
+#         sd = autocor_sd
+#       )
+#     ) %>%
+#     group_by(phase) %>%
+#     mutate(
+#       auto_cor_vars = rnorm(
+#         n = 1,
+#         # n_group_rows()
+#         mean = residuals_point,
+#         sd = residuals_sd
+#       ),
+#       ts = autocor_resid * auto_cor_vars,
+#       .after = phase
+#     )
 
-  # Calculate simulated null model estimations and regression model estimations
-  # using the regression equation in Step 3 and the simulated intercept and slope terms
-  # (see Step 10: Add slope and intercept to simulated time-series; Tarlow, 2017)
+#   # Add Slope and Intercept to Simulated Time-Series ----
 
-  data <-
-    data %>%
-    group_by(phase) %>%
-    mutate(
-      rand_slope = rnorm(
-        n = 1,
-        # n_group_rows()
-        mean = slope_point,
-        sd = slope_sd
-      ),
-      rand_intercept = rnorm(
-        n = 1,
-        # n_group_rows()
-        mean = intercept_point,
-        sd = intercept_sd
-      ),
-      ts_Y = rand_intercept +
-        rand_slope * ts,
-      .after = phase
-    )
+#   # Calculate simulated null model estimations and regression model estimations
+#   # using the regression equation in Step 3 and the simulated intercept and slope terms
+#   # (see Step 10: Add slope and intercept to simulated time-series; Tarlow, 2017)
 
-  # Calculate Means of Simulated Time-Series ----
+#   data <-
+#     data %>%
+#     group_by(phase) %>%
+#     mutate(
+#       rand_slope = rnorm(
+#         n = 1,
+#         # n_group_rows()
+#         mean = slope_point,
+#         sd = slope_sd
+#       ),
+#       rand_intercept = rnorm(
+#         n = 1,
+#         # n_group_rows()
+#         mean = intercept_point,
+#         sd = intercept_sd
+#       ),
+#       ts_Y = rand_intercept +
+#         rand_slope * ts,
+#       .after = phase
+#     )
 
-  # (see Step 11: Calculate means of simulated time-series; Tarlow, 2017)
+#   # Calculate Means of Simulated Time-Series ----
 
-  output <-
-    data %>%
-    group_by(phase) %>%
-    summarise(
-      mean_ts_Y = mean(ts_Y)
-    ) %>%
-    pivot_wider(
-      names_from = phase,
-      values_from = mean_ts_Y,
-      names_prefix = "mean_TS_"
-    )
+#   # (see Step 11: Calculate means of simulated time-series; Tarlow, 2017)
 
-  return(output)
-}
+#   output <-
+#     data %>%
+#     group_by(phase) %>%
+#     summarise(
+#       mean_ts_Y = mean(ts_Y)
+#     ) %>%
+#     pivot_wider(
+#       names_from = phase,
+#       values_from = mean_ts_Y,
+#       names_prefix = "mean_TS_"
+#     )
 
-#Test function works
-sim_autots(stage_1_results, observed_data)
+#   return(output)
+# }
 
-#Parallell processing of samples----
+# #Test function works
+# sim_autots(stage_1_results, observed_data)
 
-effect_size_calc <-
-observed_data %>%
-  group_by(phase) %>%
-  tally() %>%
-  mutate(phase = recode(phase, "A" = "null_n", "B" = "exp_n")) %>%
-  pivot_wider(names_from = phase, values_from = n)
+# #Parallell processing of samples----
 
-tibble(ts_MC = 1:1e1) %>%
-  group_by(ts_MC) %>%
-  mutate(
-    MC = map(ts_MC, ~ sim_autots(stage_1_results, observed_data))
-  ) %>%
-  unnest(MC) %>%
-  ungroup() %>%
-  summarise(mean_null = mean(`mean_TS_A`), mean_experimental = mean(`mean_TS_B`),
-            sd_null = sd(`mean_TS_A`), sd_experimental = sd(`mean_TS_B`)) %>%
-  bind_cols(effect_size_calc) %>%
-  mutate(unstan_d = mean_experimental - mean_null,
-         num_left = (null_n - 1)*(sd_null^2), 
-         num_right = (exp_n - 1)*(sd_experimental^2),
-         denom = (null_n + exp_n - 2),
-         s_within = sqrt((num_left + num_right) / denom),
-         stan_d = (unstan_d / s_within)
-         ) %>%
-  select(-c(num_left, num_right, denom)) %>%
-  mutate(fail_safe_k = fail_safe_k(kb = exp_n, do = stan_d))
+# effect_size_calc <-
+#   observed_data %>%
+#   group_by(phase) %>%
+#   tally() %>%
+#   mutate(phase = recode(phase, "A" = "null_n", "B" = "exp_n")) %>%
+#   pivot_wider(names_from = phase, values_from = n)
 
-
-
+# tibble(ts_MC = 1:1e1) %>%
+#   group_by(ts_MC) %>%
+#   mutate(
+#     MC = map(ts_MC, ~ sim_autots(stage_1_results, observed_data))
+#   ) %>%
+#   unnest(MC) %>%
+#   ungroup() %>%
+#   summarise(
+#     mean_null = mean(`mean_TS_A`),
+#     mean_experimental = mean(`mean_TS_B`),
+#     sd_null = sd(`mean_TS_A`),
+#     sd_experimental = sd(`mean_TS_B`)
+#   ) %>%
+#   bind_cols(effect_size_calc) %>%
+#   mutate(
+#     unstan_d = mean_experimental - mean_null,
+#     num_left = (null_n - 1) * (sd_null^2),
+#     num_right = (exp_n - 1) * (sd_experimental^2),
+#     denom = (null_n + exp_n - 2),
+#     s_within = sqrt((num_left + num_right) / denom),
+#     stan_d = (unstan_d / s_within)
+#   ) %>%
+#   select(-c(num_left, num_right, denom)) %>%
+#   mutate(fail_safe_k = fail_safe_k(kb = exp_n, do = stan_d))
