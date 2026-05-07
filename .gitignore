@@ -36,6 +36,7 @@ fix_git.sh
 !.vscode/launch.json
 !.vscode/extensions.json
 .Renviron
+cache
 
 #C++ things
 .clangd
