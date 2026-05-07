@@ -3,7 +3,7 @@ library(mblm)
 library(Rcpp)
 
 #Import C++ functions-----
-sourceCpp("./scripts/theil_sen.cpp")
+sourceCpp("./scripts/theil_sen.cpp", cacheDir = "cache")
 
 # # Prep for parallel processing----
 
@@ -334,21 +334,7 @@ ts_sim_input <-
     by = "phase"
   )
 
-sourceCpp("./scripts/timesers_MC.cpp")
-
-test_row <- ts_sim_input %>% filter(phase == "A")
-
-ts_MC(
-  n = test_row$n,
-  intercept_point = test_row$intercept_point,
-  intercept_sd = test_row$intercept_sd,
-  slope_point = test_row$slope_point,
-  slope_sd = test_row$slope_sd,
-  autocor_point = test_row$autocor_point,
-  autocor_sd = test_row$autocor_sd,
-  residuals_point = test_row$residuals_point,
-  residuals_sd = test_row$residuals_sd
-)
+sourceCpp("./scripts/timesers_MC.cpp", cacheDir = "cache")
 
 
 data <-
