@@ -8,18 +8,49 @@
 using namespace Rcpp;
 
 // [[Rcpp::export]]
-NumericVector ts_MC(int n, double intercept_point, double intercept_sd,
-                    double slope_point, double slope_sd, double autocor_point,
-                    double autocor_sd, double residuals_point,
-                    double residuals_sd) {
-  if (n < 2) {
+NumericVector ts_MC(int n_a, int n_b, List phase_a, List phase_b) {
+  // NumericVector ts_MC(int n, double intercept_point, double intercept_sd,
+  //                     double slope_point, double slope_sd, double
+  //                     autocor_point, double autocor_sd, double
+  //                     residuals_point, double residuals_sd) {
+  if (n_a < 2 || n_b < 2) {
     return NumericVector::create(_["error"] = NA_REAL);
   }
 
-  /* Need to lose the first 25 data points as common statistical practice
-  to ensure that the autoregressive process stabalizes*/
+  // Pull in variables into C++ for simplicity
+  int n = n_a + n_b;
+
+  double intercept_point_a = phase_a["intercept_point"];
+  double intercept_sd_a = phase_a["intercept_sd"];
+  double slope_point_a = phase_a["slope_point"];
+  double slope_sd_a = phase_a["slope_sd"];
+  double autocor_point = phase_a["autocor_point"];
+  double autocor_sd = phase_a["autocor_sd"];
+  double residuals_point_a = phase_a["residuals_point"];
+  double residuals_sd_a = phase_a["residuals_sd"];
+
+  double curr_intercept_a;
+  double curr_slope_a;
+  double curr_residual_a;
+
+  double intercept_point_b = phase_b["intercept_point"];
+  double intercept_sd_b = phase_b["intercept_sd"];
+  double slope_point_b = phase_b["slope_point"];
+  double slope_sd_b = phase_b["slope_sd"];
+  double residuals_point_b = phase_b["residuals_point"];
+  double residuals_sd_b = phase_b["residuals_sd"];
+
+  double curr_intercept_b;
+  double curr_slope_b;
+  double curr_residual_b;
+
+  /* Need to lose the first 25 data points in autoregression.
+   Common statistical practice to ensure that the autoregressive
+   process stabalizes*/
   short burn_in = 25;
   std::vector<double> ts_burn_data(n + burn_in);
+
+  NumericVector ts_data(n);
 
   // ////For C++ random values
   // static std::mt19937 gen(std::random_device{}());
@@ -44,8 +75,6 @@ NumericVector ts_MC(int n, double intercept_point, double intercept_sd,
     double new_error = R::rnorm(0, 1);
     ts_burn_data[i] = (ts_burn_data[i - 1] * phi) + new_error;
   }
-
-  NumericVector ts_data(n);
 
   // Get rid of burned data
   for (int i = 0; i < n; i++) {
@@ -75,5 +104,24 @@ NumericVector ts_MC(int n, double intercept_point, double intercept_sd,
       ts_data[i] = 0.0;
     }
   }
+
+  curr_intercept_a = R::rnorm(intercept_point_a, intercept_sd_a);
+  curr_slope_a = R::rnorm(slope_point_a, slope_sd_a);
+  curr_residual_a = R::rnorm(residuals_point_a, residuals_sd_a);
+
+  curr_intercept_b = R::rnorm(intercept_point_b, intercept_sd_b);
+  curr_slope_b = R::rnorm(slope_point_b, slope_sd_b);
+  curr_residual_b = R::rnorm(residuals_point_b, residuals_sd_b);
+
+  for (int i = 0; i < n; i++) {
+    if (i + 1 <= n - n_b) {
+      ts_data[i] = curr_intercept_a + (curr_slope_a * (i + 1)) +
+                   (ts_data[i] * curr_residual_a);
+    } else {
+      ts_data[i] = curr_intercept_b + (curr_slope_b * (i + 1 - n_a)) +
+                   (ts_data[i] * curr_residual_b);
+    }
+  }
+
   return ts_data;
 }
