@@ -318,21 +318,35 @@ params <-
     data = ifelse(variable == "residuals" & data == "sd", "point", data)
   ) %>%
   mutate(
-    data = recode(data, "se" = "sd", "sem" = "sd", .default = data)
+    data = recode(data, "se" = "sd", "sem" = "sd", .default = data),
+    list_name = paste0(variable, "_", data),
+    phase = ifelse(phase == "autocor", "A", phase)
   ) %>%
-  pivot_wider(names_from = c(variable, data), values_from = value) %>%
-  ungroup() %>%
-  fill(c(autocor_point, autocor_sd), .direction = "up") %>%
-  filter(phase != "autocor")
+  select(-c(variable, data)) %>%
+  group_by(phase) %>%
+  arrange(phase)
 
-ts_sim_input <-
+params <-
+  params %>%
+  group_split() %>%
+  setNames(unique(sort(params$phase))) %>%
+  #Take list, select list name and value, deframe, chunk into lists
+  map(~ .x %>% select(list_name, value) %>% deframe() %>% as.list())
+
+n_condition <-
   data %>%
   group_by(phase) %>%
-  tally() %>%
-  left_join(
-    params,
-    by = "phase"
-  )
+  tally()
+
+n_a <- n_condition %>%
+  filter(phase == "A") %>%
+  pull(n)
+
+n_b <- n_condition %>%
+  filter(phase == "B") %>%
+  pull(n)
+
+rm(n_condition)
 
 sourceCpp("./scripts/timesers_MC.cpp", cacheDir = "cache")
 
