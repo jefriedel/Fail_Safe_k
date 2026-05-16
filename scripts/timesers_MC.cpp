@@ -17,9 +17,6 @@ List ts_MC(int n_a, int n_b, List phase_a, List phase_b, int total_runs = 1) {
     return List::create(_["error"] = "Sample size too small");
   }
 
-  // Pull in variables into C++ for simplicity
-  int n = n_a + n_b;
-
   double intercept_point_a = phase_a["intercept_point"];
   double intercept_sd_a = phase_a["intercept_sd"];
   double slope_point_a = phase_a["slope_point"];
@@ -48,11 +45,19 @@ List ts_MC(int n_a, int n_b, List phase_a, List phase_b, int total_runs = 1) {
    Common statistical practice to ensure that the autoregressive
    process stabalizes*/
   short burn_in = 25;
-  std::vector<double> ts_burn_data(n + burn_in);
+  std::vector<double> ts_burn_data(n_b + burn_in);
 
-  NumericVector ts_data(n);
-  NumericVector ts_output_m(total_runs);
-  NumericVector ts_output_sd(total_runs);
+  NumericVector ts_data(n_b);
+  NumericVector ts_output_m_a(total_runs);
+  NumericVector ts_output_sd_a(total_runs);
+
+  NumericVector ts_output_m_a_app(total_runs);
+
+  NumericVector ts_output_m_b(total_runs);
+  NumericVector ts_output_sd_b(total_runs);
+
+  NumericVector ts_sim_a(n_b);
+  NumericVector ts_sim_b(n_b);
   // ////For C++ random values
   // static std::mt19937 gen(std::random_device{}());
   //  std::normal_distribution<double> dist_noise(0.0, 1.0);
@@ -70,44 +75,58 @@ List ts_MC(int n_a, int n_b, List phase_a, List phase_b, int total_runs = 1) {
       phi = -0.999;
     }
 
-    // Initial residual
-    ts_burn_data[0] = R::rnorm(0, 1);
+    // Second loop added to have independent residuals per Tarlow
+    for (int a = 0; a < 2; a++) {
+      // Initial residual
 
-    // Loop for autocorrelated residuals
-    for (int i = 1; i < n + burn_in; i++) {
-      double new_error = R::rnorm(0, 1);
-      ts_burn_data[i] = (ts_burn_data[i - 1] * phi) + new_error;
-    }
+      ts_burn_data[0] = R::rnorm(0, 1);
 
-    // Get rid of burned data
-    for (int i = 0; i < n; i++) {
-      ts_data[i] = ts_burn_data[i + burn_in];
-    }
-
-    // Standardize using computational identity
-    double sum_ts = 0.0;
-    double ss_ts = 0.0;
-
-    for (int i = 0; i < n; i++) {
-      sum_ts += ts_data[i];
-      ss_ts += ts_data[i] * ts_data[i];
-    }
-
-    double m = sum_ts / n;
-    double s = (ss_ts - (sum_ts * sum_ts / n));
-
-    s = std::sqrt(std::max(0.0, s / (n - 1)));
-
-    if (s > 1e-10) {
-      for (int i = 0; i < n; i++) {
-        ts_data[i] = (ts_data[i] - m) / s;
+      // Loop for autocorrelated residuals
+      for (int i = 1; i < n_b + burn_in; i++) {
+        double new_error = R::rnorm(0, 1);
+        ts_burn_data[i] = (ts_burn_data[i - 1] * phi) + new_error;
       }
-    } else {
-      for (int i = 0; i < n; i++) {
-        ts_data[i] = 0.0;
+
+      // Get rid of burned data
+      for (int i = 0; i < n_b; i++) {
+        ts_data[i] = ts_burn_data[i + burn_in];
+      }
+
+      // Standardize using computational identity
+      double sum_ts = 0.0;
+      double ss_ts = 0.0;
+
+      for (int i = 0; i < n_b; i++) {
+        sum_ts += ts_data[i];
+        ss_ts += ts_data[i] * ts_data[i];
+      }
+
+      double m = sum_ts / n_b;
+      double s = (ss_ts - (sum_ts * sum_ts / n_b));
+
+      s = std::sqrt(std::max(0.0, s / (n_b - 1)));
+
+      if (s > 1e-10) {
+        for (int i = 0; i < n_b; i++) {
+          ts_data[i] = (ts_data[i] - m) / s;
+          if (a == 0) {
+            ts_sim_a[i] = ts_data[i];
+          } else {
+            ts_sim_b[i] = ts_data[i];
+          }
+        }
+      } else {
+        for (int i = 0; i < n_b; i++) {
+          ts_data[i] = 0.0;
+
+          if (a == 0) {
+            ts_sim_a[i] = ts_data[i];
+          } else {
+            ts_sim_b[i] = ts_data[i];
+          }
+        }
       }
     }
-
     curr_intercept_a = R::rnorm(intercept_point_a, intercept_sd_a);
     curr_slope_a = R::rnorm(slope_point_a, slope_sd_a);
     curr_residual_a = R::rnorm(residuals_point_a, residuals_sd_a);
@@ -116,31 +135,56 @@ List ts_MC(int n_a, int n_b, List phase_a, List phase_b, int total_runs = 1) {
     curr_slope_b = R::rnorm(slope_point_b, slope_sd_b);
     curr_residual_b = R::rnorm(residuals_point_b, residuals_sd_b);
 
-    for (int i = 0; i < n; i++) {
-      if (i + 1 <= n - n_b) {
-        ts_data[i] = curr_intercept_a + (curr_slope_a * (i + 1)) +
-                     (ts_data[i] * curr_residual_a);
-      } else {
-        ts_data[i] = curr_intercept_b + (curr_slope_b * (i + 1 - n_a)) +
-                     (ts_data[i] * curr_residual_b);
-      }
+    double sum_MC_a = 0.0;
+    double ss_MC_a = 0.0;
+
+    double sum_MC_a_app = 0.0;
+
+    double sum_MC_b = 0.0;
+    double ss_MC_b = 0.0;
+
+    for (int i = 0; i < n_b; i++) {
+      // Pretend time is (i + 1) instead of (i + n_a + 1) for app to match
+      // Tarlow
+      double sim_a_app = curr_intercept_a + (curr_slope_a * (i + 1)) +
+                         (ts_sim_a[i] * curr_residual_a);
+
+      // Calculate point
+      ts_sim_a[i] = curr_intercept_a + (curr_slope_a * (i + n_a + 1)) +
+                    (ts_sim_a[i] * curr_residual_a);
+
+      ts_sim_b[i] = curr_intercept_b + (curr_slope_b * (i + 1)) +
+                    (ts_sim_b[i] * curr_residual_b);
+
+      sum_MC_a_app += sim_a_app;
+      // Start accumulatingn information for mean and standard deviation
+      sum_MC_a += ts_sim_a[i];
+      ss_MC_a += ts_sim_a[i] * ts_sim_a[i];
+
+      sum_MC_b += ts_sim_b[i];
+      ss_MC_b += ts_sim_b[i] * ts_sim_b[i];
     }
-    double sum_MC = 0.0;
-    double ss_MC = 0.0;
 
-    for (int i = 0; i < n; i++) {
-      sum_MC += ts_data[i];
-      ss_MC += ts_data[i] * ts_data[i];
-    }
+    double m_MC_a = sum_MC_a / n_b;
+    double s_MC_a = (ss_MC_a - (sum_MC_a * sum_MC_a / n_b));
 
-    double m_MC = sum_MC / n;
-    double s_MC = (ss_MC - (sum_MC * sum_MC / n));
+    double m_MC_b = sum_MC_b / n_b;
+    double s_MC_b = (ss_MC_b - (sum_MC_b * sum_MC_b / n_b));
 
-    s_MC = std::sqrt(std::max(0.0, s_MC / (n - 1)));
+    double m_MC_a_app = sum_MC_a_app / n_b;
+    ts_output_m_a_app[r] = m_MC_a_app;
 
-    ts_output_m[r] = m_MC;
-    ts_output_sd[r] = s_MC;
+    s_MC_a = std::sqrt(std::max(0.0, s_MC_a / (n_b - 1)));
+    s_MC_b = std::sqrt(std::max(0.0, s_MC_b / (n_b - 1)));
+
+    ts_output_m_a[r] = m_MC_a;
+    ts_output_sd_a[r] = s_MC_a;
+
+    ts_output_m_b[r] = m_MC_b;
+    ts_output_sd_b[r] = s_MC_b;
   }
-
-  return List::create(_["MC_mean"] = ts_output_m, _["MC_sd"] = ts_output_sd);
+  return List::create(
+      _["MC_mean_a"] = ts_output_m_a, _["MC_sd_a"] = ts_output_sd_a,
+      _["MC_mean_a_app"] = ts_output_m_a_app, _["MC_mean_b"] = ts_output_m_b,
+      _["MC_sd_b"] = ts_output_sd_b);
 }

@@ -236,21 +236,25 @@ autocorrelation_results <-
   mutate(residuals = (residuals / residuals_sd)) %>%
   select(-scores) %>%
   ungroup() %>%
+  mutate(residuals = residuals - mean(residuals)) %>%
   mutate(
-    autocor_cov = residuals * lag(residuals),
-    autocor_var = residuals^2
+    cross_prod = residuals * lead(residuals),
+    sum_sq = residuals^2 #Added lag to delete last residual so n is the same
   ) %>%
   summarize(
-    autocor_cov = sum(autocor_cov, na.rm = TRUE),
-    autocor_var = sum(autocor_var),
-    N = n()
+    cross_prod = sum(cross_prod, na.rm = TRUE),
+    sum_sq = sum(sum_sq, na.rm = TRUE),
+    N = n(),
+    correction = 4 / N
   ) %>%
-  mutate(autocor_point = (autocor_cov / autocor_var) + (4 / N)) %>%
+  mutate(
+    autocor_point = cross_prod / sum_sq + correction
+  ) %>%
   # 4 was used because it is number of estimated parameters in the model
   # (see Tarlow, 2017)
   # Calculate Autocorrelation Standard Error ----
   # (see Step 6: # Autocorrelation Standard Error; Tarlow, 2017)
-  mutate(autocor_se = autocor_point / sqrt(((N - 2)^2) / ((N^2) * (N - 1))))
+  mutate(autocor_se = sqrt(((N - 2)^2) / ((N^2) * (N - 1))))
 
 # Compile Stage 1: Parameter Estimation Results ----
 
@@ -350,107 +354,39 @@ rm(n_condition)
 
 sourceCpp("./scripts/timesers_MC.cpp", cacheDir = "cache")
 
+ts_MC_output <-
+  ts_MC(n_a = n_a, n_b = n_b, params[["A"]], params[["B"]], total_runs = 1e5)
 
-data <-
-  data %>%
-  ungroup() %>%
-  mutate(
-    autocor_resid = rnorm(
-      NROW(data),
-      mean = autocor_point,
-      sd = autocor_sd
-    )
-  ) %>%
-  group_by(phase) %>%
-  mutate(
-    auto_cor_vars = rnorm(
-      n = 1,
-      # n_group_rows()
-      mean = residuals_point,
-      sd = residuals_sd
-    ),
-    ts = autocor_resid * auto_cor_vars,
-    .after = phase
+ts_MC_output <- as_tibble(ts_MC_output)
+
+unstan_effect <-
+  mean(ts_MC_output$MC_mean_b) - mean(ts_MC_output$MC_mean_a)
+
+
+s_within_text <-
+  sqrt(
+    (((n_a - 1) *
+      var(ts_MC_output$MC_mean_a)) +
+      ((n_b - 1) * var(ts_MC_output$MC_mean_b))) /
+      (n_a + n_b - 2)
   )
 
-# Add Slope and Intercept to Simulated Time-Series ----
-
-# Calculate simulated null model estimations and regression model estimations
-# using the regression equation in Step 3 and the simulated intercept and slope terms
-# (see Step 10: Add slope and intercept to simulated time-series; Tarlow, 2017)
-
-data <-
-  data %>%
-  group_by(phase) %>%
-  mutate(
-    rand_slope = rnorm(
-      n = 1,
-      # n_group_rows()
-      mean = slope_point,
-      sd = slope_sd
-    ),
-    rand_intercept = rnorm(
-      n = 1,
-      # n_group_rows()
-      mean = intercept_point,
-      sd = intercept_sd
-    ),
-    ts_Y = rand_intercept +
-      rand_slope * ts,
-    .after = phase
+s_within_app <-
+  sqrt(
+    (((n_a - 1) *
+      var(ts_MC_output$MC_mean_a_app)) +
+      ((n_b - 1) * var(ts_MC_output$MC_mean_b))) /
+      (n_a + n_b - 2)
   )
 
-# Calculate Means of Simulated Time-Series ----
+stan_effect_text <- unstan_effect / s_within_text
 
-# (see Step 11: Calculate means of simulated time-series; Tarlow, 2017)
+stan_effect_app <- unstan_effect / s_within_app
 
-output <-
-  data %>%
-  group_by(phase) %>%
-  summarise(
-    mean_ts_Y = mean(ts_Y)
-  ) %>%
-  pivot_wider(
-    names_from = phase,
-    values_from = mean_ts_Y,
-    names_prefix = "mean_TS_"
-  )
+unstan_effect
+s_within
+stan_effect_text
+stan_effect_app
 
-return(output)
-
-#Test function works
-# sim_autots(stage_1_results, observed_data)
-
-#Parallell processing of samples----
-
-effect_size_calc <-
-  observed_data %>%
-  group_by(phase) %>%
-  tally() %>%
-  mutate(phase = recode(phase, "A" = "null_n", "B" = "exp_n")) %>%
-  pivot_wider(names_from = phase, values_from = n)
-
-tibble(ts_MC = 1:1e1) %>%
-  group_by(ts_MC) %>%
-  mutate(
-    MC = map(ts_MC, ~ sim_autots(stage_1_results, observed_data))
-  ) %>%
-  unnest(MC) %>%
-  ungroup() %>%
-  summarise(
-    mean_null = mean(`mean_TS_A`),
-    mean_experimental = mean(`mean_TS_B`),
-    sd_null = sd(`mean_TS_A`),
-    sd_experimental = sd(`mean_TS_B`)
-  ) %>%
-  bind_cols(effect_size_calc) %>%
-  mutate(
-    unstan_d = mean_experimental - mean_null,
-    num_left = (null_n - 1) * (sd_null^2),
-    num_right = (exp_n - 1) * (sd_experimental^2),
-    denom = (null_n + exp_n - 2),
-    s_within = sqrt((num_left + num_right) / denom),
-    stan_d = (unstan_d / s_within)
-  ) %>%
-  select(-c(num_left, num_right, denom)) %>%
-  mutate(fail_safe_k = fail_safe_k(kb = exp_n, do = stan_d))
+calculated_failsafe <-
+  fail_safe_k(n_b, do = stan_effect)
