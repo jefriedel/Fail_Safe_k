@@ -1,0 +1,14 @@
+﻿Responding,Phase,Extra Column
+5,Base,Base
+8,Base,Base
+5,Base,Base
+4,Base,Base
+6,Base,Base
+3,Base,Base
+4,Base,Base
+9,Base,Base
+1,Tx,Tx
+0,Tx,Tx
+2,Tx,Tx
+0,Tx,Tx
+0,Tx,Tx
