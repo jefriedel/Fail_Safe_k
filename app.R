@@ -3,6 +3,8 @@ library(dplyr)
 library(purrr)
 library(tibble)
 library(Rcpp)
+library(ggplot2)
+library(readr)
 
 #Import C++ functions-----
 sourceCpp("./scripts/theil_sen.cpp", cacheDir = "cache")
