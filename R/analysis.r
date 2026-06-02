@@ -51,12 +51,12 @@ calculate_residuals <- function(Yt, a, b, Tt) {
 
 # Create Test Data----
 
-observed_data <- tibble(
-  Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
-  Phase = c(rep("A", times = 8), rep("B", times = 5))
-)
-
-user_seed = 12345
+# observed_data <- tibble(
+#   Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+#   Phase = c(rep("A", times = 8), rep("B", times = 5))
+# )
+# 
+# user_seed = 12345
 
 
 ITTSIM <- function(observed_data,user_seed) {
@@ -336,7 +336,131 @@ ITTSIM <- function(observed_data,user_seed) {
   
   return(output)
 }
-# For testing----
+
+#Plot of results----
+
+# sim_result <- out_test
+# 
+# dx = -1.1
+# 
+# calc_app_k <-
+#   fail_safe_k(kb = sim_result$n_b, do = sim_result$stan_effect_app, dx)
+
+fail_safe_plot <- function(observed_data,
+                           dx,
+                           sim_result) {
+  
+  calc_app_k <-
+       fail_safe_k(kb = sim_result$n_b, do = sim_result$stan_effect_app, dx)
+  
+  plot_data <- observed_data %>%
+    ungroup() %>%
+    mutate(Session = row_number()) %>%
+    group_by(Phase) %>%
+    mutate(
+      # Map the intercept, slope, and slope_sd
+      a = ifelse(Phase == "A", sim_result$params$A$intercept_point, sim_result$params$B$intercept_point),
+      b = ifelse(Phase == "A", sim_result$params$A$slope_point, sim_result$params$B$slope_point),
+      b_sd = ifelse(Phase == "A", sim_result$params$A$slope_sd, sim_result$params$B$slope_sd),
+      
+      # Error plot flared out too much, should be residuals for modeling.
+      res_sem = ifelse(Phase == "A", sim_result$params$A$residuals_sd, sim_result$params$B$residuals_sd),
+      
+      time_recentered = row_number(),
+      y_hat = a + b * time_recentered,
+      
+      #Find midel of phase
+      time_centered = time_recentered - median(time_recentered),
+      
+      # This prevents the T=0 problem and maps data better
+      se_fit = sqrt(res_sem^2 + (time_centered * b_sd)^2),
+      
+      # 95% Confidence Bounds (1.96)
+      y_min = y_hat - (1.96 * se_fit),
+      y_max = y_hat + (1.96 * se_fit)
+    )
+  
+  plot_data <-
+    plot_data %>%
+    bind_rows(
+    tibble(
+    Session = seq(plot_data %>% NROW() + 1, plot_data %>% NROW() + ceiling(calc_app_k)),
+    Phase = "Fail-Safe",
+    y_hat = sim_result$params$A$intercept_point + 
+               (sim_result$params$A$slope_point * seq(sim_result$n_a + sim_result$n_b + 1, sim_result$n_a + sim_result$n_b +ceiling(calc_app_k)))
+      )
+  )
+  #Recalc for smooth ribbon
+  smooth_ribbon_data <- plot_data %>%
+    group_by(Phase) %>%
+    summarize(
+      min_session = min(Session),
+      max_session = max(Session),
+      a = first(a),
+      b = first(b),
+      b_sd = first(b_sd),
+      res_sem = first(res_sem),
+      median_time = median(time_recentered), 
+      .groups = "drop"
+    ) %>%
+    group_by(Phase) %>%
+    reframe(
+      Session = seq(min_session, max_session, length.out = 100),
+      time_recentered = seq(1, max_session - min_session + 1, length.out = 100),
+      time_centered = time_recentered - median_time,
+      y_hat = a + b * time_recentered,
+      se_fit = sqrt(res_sem^2 + (time_centered * b_sd)^2),
+      y_min = y_hat - (1.96 * se_fit),
+      y_max = y_hat + (1.96 * se_fit)
+    )
+  
+  ggplot(plot_data) + 
+    geom_ribbon(data = smooth_ribbon_data,
+                aes(x = Session, ymin = y_min, ymax = y_max,
+                    group = Phase),
+                fill = "lightgray",
+                show.legend = FALSE,
+                na.rm = TRUE) +
+    geom_point(aes(x = Session, y = Behavior, group = Phase),
+               size = 2,
+               na.rm = TRUE) +
+    geom_line(aes(x = Session, y = Behavior, group = Phase),
+              linewidth = 1.15,
+              na.rm = TRUE) + 
+    theme_classic() +
+    geom_vline(xintercept = sim_result$n_a + 0.5,
+               linetype = "dashed") + 
+    geom_point(aes(x = Session, y = y_hat,group = Phase,shape = Phase),
+               size = 2,
+               na.rm = TRUE) + 
+    geom_line(aes(x = Session, y = y_hat,group = Phase
+                  ),
+              na.rm = TRUE,
+              linetype = "dotted",
+              linewidth = 1.15) +
+    scale_shape_manual(values = c(
+      "A" = 0,          # Solid circle
+      "B" = 6,          # Solid triangle (visually distinguishes the B phase predictions)
+      "Fail-Safe" = 0   # Solid circle (forces the visual link back to Phase A)
+    )) +
+    theme(legend.position = "bottom") + 
+    guides(shape = guide_legend(title = "Model Predicted"))
+}
+
+
+test_dat <-
+  tibble(
+    Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+    Phase = c(rep("A", times = 8), rep("B", times = 5))
+  )
+
+fail_safe_plot(
+  test_dat,
+  -1.1,
+  ITTSIM(test_dat,1)
+)
+
+# # For testing----
 # out_test <-
 #   ITTSIM(
 #   tibble(

@@ -45,7 +45,10 @@ ui <- page_sidebar(
   ),
   "Output",
   DTOutput("sim_results_tbl",
-           width = "100%"),
-  textOutput("test_text")
+           width = "75%"),
+  plotOutput("main_fig",
+             width = "100%")
+  
+  # textOutput("test_text")
 )
 
