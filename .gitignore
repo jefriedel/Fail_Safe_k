@@ -54,3 +54,9 @@ Cargo.lock
 /target/
 **/*.rs.bk
 Cargo.lock
+
+# renv-specific ignores
+renv/library/
+renv/python/
+renv/local/
+renv/staging/
