@@ -14,7 +14,7 @@ sourceCpp("./scripts/timesers_MC.cpp", cacheDir = "cache")
 .GlobalEnv$timesers_MC_cpp <- ts_MC
 
 
-source("./scripts/Analysis.r", echo = FALSE)
+source("./scripts/analysis.r", echo = FALSE)
 
 
 source("./R/ui.R", local = TRUE)

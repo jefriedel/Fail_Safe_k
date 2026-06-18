@@ -4,7 +4,7 @@ library(rhandsontable)
 
 
 ui <- page_sidebar(
-  title = "Fail Safe k and ITTSIM Effect Size Calculator",
+  title = HTML("Fail-Safe <i>k</i> and ITTSIM Effect Size Calculator"),
   theme = bs_theme(version = 5, 
                    #bootswatch = "darkly"
                    bootswatch = "minty"
@@ -24,12 +24,12 @@ ui <- page_sidebar(
       ),
       accordion_panel(
         title = "View Data",
-        rHandsontableOutput("data_to_load",
-          width = 250
-        ),
         actionButton("run_analysis","Calculate...",
                      icon = icon("calculator"),
-                     disabled = TRUE,class = "btn-success")
+                     disabled = TRUE,class = "btn-success"),
+        rHandsontableOutput("data_to_load",
+          width = 250
+        )
       ),
       accordion_panel(
         title = "Parameters",
@@ -44,10 +44,26 @@ ui <- page_sidebar(
     ),
   ),
   "Output",
-  DTOutput("sim_results_tbl",
-           width = "75%"),
-  plotOutput("main_fig",
-             width = "100%")
+  accordion(
+    accordion_panel(
+      title = HTML("Typical Fail-Safe <i>k</i>"),
+      DTOutput("app_results_tbl",
+               width = "75%"),
+      htmlOutput("app_interpretation")
+      ),
+    accordion_panel(
+      title = HTML("Fail-Safe <i>k</i> based on text description"),
+      DTOutput("text_results_tbl",
+               width = "75%"),
+      htmlOutput("text_interpretation")
+    ),
+    accordion_panel(
+      title = "Figure",
+      plotOutput("main_fig",
+                 width = "100%")),
+    open = c(HTML("Typical Fail-Safe <i>k</i>"),"Figure")
+  )
+
   
   # textOutput("test_text")
 )

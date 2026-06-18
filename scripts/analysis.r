@@ -25,33 +25,12 @@ fail_safe_k <- function(kb, do, dc = -1.10) {
   return(kFS)
 }
 
-# theil_sen <- function(calculated_data) {
-#   score_sd <- calculated_data %>%
-#     pull(Behavior) %>%
-#     sd()
-#
-#   if (score_sd == 0) {
-#     b = 0
-#     a = calculated_data %>%
-#       pluck("Behavior", 1)
-#   } else {
-#     theil_sen_model <-
-#       mblm(Behavior ~ time_recentered, data = calculated_data, repeated = FALSE)
-#     b <- as.numeric(coef(theil_sen_model)[2])
-#
-#     a <- median(calculated_data$scores) -
-#       b * median(calculated_data$time_recentered)
-#   }
-#
-#   return(c(intercept_point = a, slope_point = b))
-# }
-
 calculate_residuals <- function(Yt, a, b, Tt) {
   residuals <- Yt - (a + (b * Tt))
   return(residuals)
 }
 
-# Create Test Data----
+# Create Test Data
 
 # observed_data <- tibble(
 #   Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
@@ -479,19 +458,95 @@ fail_safe_plot <- function(observed_data, dx, sim_result) {
 }
 
 
-test_dat <-
-  tibble(
-    Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
-    Phase = c(rep("A", times = 8), rep("B", times = 5))
-  )
+# test_dat <-
+#   tibble(
+#     Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+#     Phase = c(rep("A", times = 8), rep("B", times = 5))
+#   )
+# 
+# fail_safe_plot(
+#   test_dat,
+#   -1.1,
+#   ITTSIM(test_dat, 1)
+# )
 
-fail_safe_plot(
-  test_dat,
-  -1.1,
-  ITTSIM(test_dat, 1)
-)
 
-# # For testing----
+#PND----
+# 
+# dx = -1.1
+# 
+# observed_data <- tibble(
+#   Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+#   Phase = c(rep("A", times = 8), rep("B", times = 5))
+# )
+# 
+# existing_output <- ITTSIM(observed_data, 1)
+# 
+# fs_k <- fail_safe_k(kb = existing_output$n_b,
+#                     do = existing_output$stan_effect_app,
+#                     -1.1)
+
+prob_fsk <- function(observed_data,
+                     existing_output,
+                     fs_k,
+                     dx = -1.1) {
+  cond_bounds <-
+    observed_data %>%
+    group_by(Phase) %>%
+    summarize(min_behavior = min(Behavior),
+              max_behavior = max(Behavior))
+  
+  bound = ifelse(dx <= 0, cond_bounds[[1, 2]], cond_bounds[[1, 3]])
+  
+  observed_data <-
+    observed_data %>%
+    mutate(bound_relation = case_when(Behavior < bound ~ -1, Behavior == bound ~ 0, Behavior > bound ~ 1))
+  
+  non_overlap <-
+    observed_data %>%
+    filter((dx <= 0 & bound_relation < 0) |
+             (dx > 0 & bound_relation > 0)) %>%
+    tally() %>%
+    pull(n)
+  
+  overlap <- existing_output$n_b - non_overlap
+  
+  p_k_fs <- overlap / (existing_output$n_b + fs_k)
+  
+  return(p_k_fs)
+}
+# 
+# 
+# rm(observed_data,existing_output,fs_k,dx)
+# 
+# observed_data2 = tibble(
+#   Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+#   Phase = c(rep("A", times = 8), rep("B", times = 5))
+# )
+# 
+# prob_fsk(
+#   observed_data = observed_data2,
+#   existing_output = ITTSIM(observed_data2, 1),
+#   fs_k = 3.5,
+#   dx = -1.1)
+# )
+# # For testing
+# out_test <-
+#   ITTSIM(
+#   tibble(
+#     Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+#     Phase = c(rep("A", times = 8), rep("B", times = 5))
+#   ),
+#   123456
+# )
+#
+# out_test
+#
+# calculated_failsafe <-
+#   fail_safe_k(n_b, do = stan_effect_app)
+
+
+# # For testing
 # out_test <-
 #   ITTSIM(
 #   tibble(
