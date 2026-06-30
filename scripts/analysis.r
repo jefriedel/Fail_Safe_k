@@ -548,17 +548,17 @@ prob_fsk <- function(observed_data,
 #   fail_safe_k(n_b, do = stan_effect_app)
 
 
-# For testing
-out_test <-
-  ITTSIM(
-  tibble(
-    Behavior = c(15, 18, 15, 14, 16, 13, 14, 19, 1, 0, 2, 0, 0),
-    Phase = c(rep("A", times = 8), rep("B", times = 5))
-  ),
-  123456
-)
-
-out_test$stan_effect_app
-
-calculated_failsafe <-
-  fail_safe_k(n_b, do = stan_effect_app)
+# # For testing
+# out_test <-
+#   ITTSIM(
+#   tibble(
+#     Behavior = c(15, 18, 15, 14, 16, 13, 14, 19, 1, 0, 2, 0, 0),
+#     Phase = c(rep("A", times = 8), rep("B", times = 5))
+#   ),
+#   123456
+# )
+# 
+# out_test$stan_effect_app
+# 
+# calculated_failsafe <-
+#   fail_safe_k(n_b, do = stan_effect_app)
