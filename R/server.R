@@ -6,7 +6,6 @@ library(rhandsontable)
 library(tibble)
 library(tools)
 
-
 server <- function(input, output, session) {
   tarlow_dat <- tibble(
     Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
@@ -185,6 +184,12 @@ server <- function(input, output, session) {
         input$dx
       )
     
+    prob_fsk_text <-
+      prob_fsk(input_data$data,
+               res,
+               text_k,
+               input$dx)
+    
     text_df <- data.frame(
       "Metric" = c(
         "Fail-Safe k",
@@ -192,7 +197,7 @@ server <- function(input, output, session) {
         "Standardized Effect",
         "Unstandardized Effect"
       ),
-      "Value" = c(text_k, 10000,res$stan_effect_text, res$unstan_effect),
+      "Value" = c(text_k, prob_fsk_text,res$stan_effect_text, res$unstan_effect),
       stringsAsFactors = FALSE
     )
     
@@ -234,12 +239,17 @@ server <- function(input, output, session) {
     format_results_dt(results_dfs()$app)
   })
   
-  output$app_interpretation <-renderUI(
+  output$app_interpretation <-renderUI({
+    req(sim_result())
     app_interp()
-  )
+  })
   
   output$text_interpretation <-renderUI(
+    {
+      req(sim_result())
+    
     text_interp()
+    }
   )
   
   output$main_fig <-

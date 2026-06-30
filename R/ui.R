@@ -4,7 +4,7 @@ library(rhandsontable)
 
 
 ui <- page_sidebar(
-  title = HTML("Fail-Safe <i>k</i> and ITTSIM Effect Size Calculator"),
+  title = HTML("<span>Fail-Safe <i>k</i> and ITTSIM Effect Size Calculator</span>"),
   theme = bs_theme(version = 5, 
                    #bootswatch = "darkly"
                    bootswatch = "minty"
