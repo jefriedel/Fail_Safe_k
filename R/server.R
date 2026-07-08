@@ -1,16 +1,27 @@
-library(shiny)
-library(dplyr)
-library(readxl)
-library(DT)
-library(rhandsontable)
-library(tibble)
-library(tools)
+suppressPackageStartupMessages({
+  library(shiny)
+  library(dplyr)
+  library(readxl)
+  library(DT)
+  library(rhandsontable)
+  library(tibble)
+  library(tools)
+})
 
 server <- function(input, output, session) {
   tarlow_dat <- tibble(
     Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
     Phase = c(rep("A", times = 8), rep("B", times = 5))
   )
+  
+  tarlow_big <- tibble(
+    Behavior = c(15, 18, 15, 14, 16, 13, 14, 19, 1, 0, 2, 0, 0),
+    Phase = c(rep("A", times = 8), rep("B", times = 5))
+  )
+  
+  falligant_dat <-
+    tibble(Behavior = c(3.3, 0.7, 0.4, 7.3, 8.8, 8, 6.7, 7.3, 5.3, 0.4, 0, 0.6, 0.2, 0.4, 0.2),
+           Phase = c(rep("Baseline",times = 8),rep("Treatment",times = 7)))
   
   default_dat <- tibble(
     "Behavior" = as.numeric(NA),
@@ -47,6 +58,30 @@ server <- function(input, output, session) {
     sim_result(NULL)
     
     input_data$data <- tarlow_dat
+    reset_trigger(reset_trigger() + 1)
+    
+    updateActionButton(session,
+                       "run_analysis",
+                       disabled = FALSE
+    )
+  })
+  
+  observeEvent(input$extreme_Tarlow, {
+    sim_result(NULL)
+    
+    input_data$data <- tarlow_big
+    reset_trigger(reset_trigger() + 1)
+    
+    updateActionButton(session,
+                       "run_analysis",
+                       disabled = FALSE
+    )
+  })
+  
+  observeEvent(input$load_Falligant, {
+    sim_result(NULL)
+    
+    input_data$data <- falligant_dat
     reset_trigger(reset_trigger() + 1)
     
     updateActionButton(session,
@@ -101,6 +136,32 @@ server <- function(input, output, session) {
       
       showNotification("Columns automatically matched!", type = "message")
       
+      temp_input <- 
+        temp_input %>% 
+        filter(!is.na(Behavior) | !is.na(Phase))
+      
+      #Added supressWarnings so it doesn't get logged to console
+      #if someone adds non numeric data
+      temp_input$Behavior <- suppressWarnings(as.numeric(temp_input$Behavior))
+      temp_input$Phase <- as.character(temp_input$Phase)
+      
+      if (any(is.na(temp_input$Behavior))) {
+        showNotification("Upload failed: The Behavior column contains text or missing data. Numbers only.", type = "error", duration = 8)
+        return(NULL)
+      }
+      
+      temp_input$Phase <- trimws(as.character(temp_input$Phase))
+      unique_phases <- unique(temp_input$Phase)
+      
+      if (length(unique_phases) != 2) {
+        showNotification(
+          paste("Upload failed: The data must contain exactly 2 phases. We found:", paste(unique_phases, collapse = ", ")), 
+          type = "error", 
+          duration = 10
+        )
+        return(NULL)
+      }
+      
       updateActionButton(session,
                          "run_analysis",
                          disabled = FALSE
@@ -114,10 +175,6 @@ server <- function(input, output, session) {
         duration = 8
       )
     }
-    
-    # Put alone just to not lose track of it
-    temp_input$Behavior <- as.numeric(temp_input$Behavior)
-    temp_input$Phase <- as.character(temp_input$Phase)
     
     input_data$data <- as_tibble(temp_input)
     reset_trigger(reset_trigger() + 1)
@@ -252,18 +309,32 @@ server <- function(input, output, session) {
     }
   )
   
+  output$figure_warning <-renderUI({
+    req(sim_result())
+    
+    HTML("<strong>Note</strong>, the dashed lines and gray error bars are the ITSSIM
+    predictions for the observed data. The line extending past the actual data represents
+         the number of treatment sessions (fail-safe <i>k</i>) at the baseline
+         level that would would make the behavior change in treatment unconvincing.")
+    
+  })
+  
   output$main_fig <-
     renderPlot({
       
       req(sim_result())
       
+      observed_data <- input_data$data %>% 
+        mutate(Phase = LETTERS[match(Phase, unique(Phase))])
+      
       fail_safe_plot(
-        input_data$data,
+        observed_data,
         input$dx,
         sim_result()
       )
       
-    })
+    },
+    res = 110)
   
   
   # output_tibble <-

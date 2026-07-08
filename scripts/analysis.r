@@ -1,22 +1,12 @@
 # library(tidyverse)
 # library(mblm)
-library(dplyr)
+suppressPackageStartupMessages({
+  library(dplyr)
 library(purrr)
 library(tidyr)
 library(tibble)
 library(Rcpp)
-
-# # Prep for parallel processing----
-
-# my_strategy <- if (.Platform$OS.type == "windows") {
-#   future::multisession
-# } else {
-#   future::multicore
-# }
-
-# n_workers <- max(1, parallel::detectCores() - 1)
-
-# future::plan(strategy = my_strategy, workers = n_workers)
+})
 
 # R Functions------
 
@@ -319,11 +309,19 @@ ITTSIM <- function(observed_data, user_seed) {
 }
 
 #Plot of results----
-
-# sim_result <- out_test
-#
+# 
+# observed_data <- tibble(
+#   Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
+#   Phase = c(rep("A", times = 8), rep("B", times = 5))
+# )
+# 
+# sourceCpp("./scripts/theil_sen.cpp", cacheDir = "cache")
+# sourceCpp("./scripts/timesers_MC.cpp", cacheDir = "cache")
+# 
+# sim_result <- ITTSIM(observed_data, 1)
+# 
 # dx = -1.1
-#
+# 
 # calc_app_k <-
 #   fail_safe_k(kb = sim_result$n_b, do = sim_result$stan_effect_app, dx)
 
@@ -363,7 +361,7 @@ fail_safe_plot <- function(observed_data, dx, sim_result) {
       time_recentered = row_number(),
       y_hat = a + b * time_recentered,
 
-      #Find midel of phase
+      #Find middle of phase
       time_centered = time_recentered - median(time_recentered),
 
       # This prevents the T=0 problem and maps data better
@@ -435,26 +433,26 @@ fail_safe_plot <- function(observed_data, dx, sim_result) {
     ) +
     theme_classic() +
     geom_vline(xintercept = sim_result$n_a + 0.5, linetype = "dashed") +
-    geom_point(
-      aes(x = Session, y = y_hat, group = Phase, shape = Phase),
-      size = 2,
-      na.rm = TRUE
-    ) +
+    # geom_point(
+    #   aes(x = Session, y = y_hat, group = Phase, shape = Phase),
+    #   size = 2,
+    #   na.rm = TRUE
+    # ) +
     geom_line(
       aes(x = Session, y = y_hat, group = Phase),
       na.rm = TRUE,
-      linetype = "dotted",
-      linewidth = 1.15
+      linetype = "twodash",
+      linewidth = 0.85
     ) +
-    scale_shape_manual(
-      values = c(
-        "A" = 0, # Solid circle
-        "B" = 6, # Solid triangle (visually distinguishes the B phase predictions)
-        "Fail-Safe" = 0 # Solid circle (forces the visual link back to Phase A)
-      )
-    ) +
-    theme(legend.position = "bottom") +
-    guides(shape = guide_legend(title = "Model Predicted"))
+    # scale_shape_manual(
+    #   values = c(
+    #     "A" = 0, # Solid circle
+    #     "B" = 6#, # Solid triangle (visually distinguishes the B phase predictions)
+    #     # "Fail-Safe" = 0 # Solid circle (forces the visual link back to Phase A)
+    #   )
+    # ) +
+    theme(legend.position = "bottom") 
+    # guides(shape = guide_legend(title = "Model Predicted"))
 }
 
 

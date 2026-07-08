@@ -259,6 +259,40 @@
         "Archs": "bit64.so.dSYM"
       }
     },
+    "bsicons": {
+      "Source": "CRAN",
+      "Repository": "https://cran.rstudio.com",
+      "description": {
+        "Package": "bsicons",
+        "Title": "Easily Work with 'Bootstrap' Icons",
+        "Version": "0.1.2",
+        "Authors@R": "c(\n    person(\"Carson\", \"Sievert\", , \"carson@posit.co\", role = c(\"cre\", \"aut\"),\n           comment = c(ORCID = \"0000-0002-4958-2844\")),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\")),\n    person(\"Mark\", \"Otto\", role = \"cph\",\n           comment = \"Bootstrap icons maintainer\")\n  )",
+        "Description": "Easily use 'Bootstrap' icons inside 'Shiny' apps and 'R\n    Markdown' documents. More generally, icons can be inserted in any\n    'htmltools' document through inline 'SVG'.",
+        "License": "MIT + file LICENSE",
+        "URL": "https://github.com/rstudio/bsicons",
+        "BugReports": "https://github.com/rstudio/bsicons/issues",
+        "Depends": "R (>= 2.10)",
+        "Imports": "cli, htmltools, rlang, utils",
+        "Suggests": "bslib, processx, testthat, webshot2, withr",
+        "Config/testthat/edition": "3",
+        "Encoding": "UTF-8",
+        "RoxygenNote": "7.2.3",
+        "NeedsCompilation": "no",
+        "Packaged": "2023-11-03 23:29:00 UTC; cpsievert",
+        "Author": "Carson Sievert [cre, aut] (<https://orcid.org/0000-0002-4958-2844>),\n  Posit Software, PBC [cph, fnd],\n  Mark Otto [cph] (Bootstrap icons maintainer)",
+        "Maintainer": "Carson Sievert <carson@posit.co>",
+        "Repository": "CRAN",
+        "Date/Publication": "2023-11-04 00:30:05 UTC",
+        "Built": "R 4.6.0; ; 2026-04-25 23:59:26 UTC; unix",
+        "RemoteType": "standard",
+        "RemoteRef": "bsicons",
+        "RemotePkgRef": "bsicons",
+        "RemoteRepos": "https://cran.rstudio.com",
+        "RemoteReposName": "CRAN",
+        "RemotePkgPlatform": "aarch64-apple-darwin23",
+        "RemoteSha": "0.1.2"
+      }
+    },
     "bslib": {
       "Source": "CRAN",
       "Repository": "https://cran.rstudio.com",
@@ -2497,7 +2531,7 @@
       "checksum": "4734a9bf0e79c49b7c416d364e639b2a"
     },
     ".Rprofile": {
-      "checksum": "522aa4248f59ca6007ffa5b510edb0c5"
+      "checksum": "ada014d9fc70a1ce5a9e2599aa4e879c"
     },
     ".vscode/extensions.json": {
       "checksum": "90d7891f1569632ae447aaa2d080d5c7"
@@ -2509,7 +2543,7 @@
       "checksum": "d41d8cd98f00b204e9800998ecf8427e"
     },
     "app.R": {
-      "checksum": "351ee59f1dbd449611538d5ee38c19c6"
+      "checksum": "ca773bbbfffafa0b8925a27246113172"
     },
     "cache/sourceCpp-aarch64-apple-darwin23-1.1.1.1.1/cache.rds": {
       "checksum": "10a808877b3804408bf546564c7d40b8"
@@ -2566,16 +2600,16 @@
       "checksum": "d41d8cd98f00b204e9800998ecf8427e"
     },
     "R/server.R": {
-      "checksum": "690b0ff0fa74f5207b5562cb52fd7653"
+      "checksum": "426474166867f00bd1780d067a310cc5"
     },
     "R/ui.R": {
-      "checksum": "d7bc58f168db366b198bcc82d1ce5d55"
+      "checksum": "db7851f3ee0cb39083616f2316c20bd1"
     },
     "renv.lock": {
-      "checksum": "d6ea4f1eef17ad372f8ccb7d5adcca31"
+      "checksum": "5bb094e5196b3cfacb6a723124a7d199"
     },
     "scripts/analysis.r": {
-      "checksum": "f891ed907b13eed269e7d9db28255c65"
+      "checksum": "25c37874ab6ec5a58b28091aebbb7944"
     },
     "scripts/testing.r": {
       "checksum": "02250cba3fa99d14dd9bb1a7de84a501"
@@ -2594,6 +2628,9 @@
     },
     "Thurka's Files/Failsafe k paper.pdf": {
       "checksum": "b4237ae6ba48b72e078b59beac4e1ea2"
+    },
+    "Thurka's Files/Falligant Calculator.xlsx": {
+      "checksum": "a6aa7e3500a9e83ae8592433474a62bc"
     },
     "Thurka's Files/Falligant et al. (2020).pdf": {
       "checksum": "e50a30cfc7760a7e107ce454be763bb1"
