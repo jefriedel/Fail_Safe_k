@@ -30,20 +30,26 @@ ui <- page_sidebar(
       accordion_panel(
         title = "Example Data",
         actionButton(
-          "load_Tarlow",
-          "Tarlow's ITSSIM Data - No Effect",
+          "extreme_Tarlow",
+          "Large Increase - Modified ITSSIM Data",
           icon = icon("chart-line"),
           class = "mb-3"
         ),
         actionButton(
-          "extreme_Tarlow",
-          "Tarlow's Data - Large Effect",
+          "load_Tarlow",
+          "No Increase - Original ITSSIM Data",
           icon = icon("arrow-up-right-dots"),
           class = "mb-3"
         ),
         actionButton(
+          "data_set_3",
+          "No Decrease",
+          icon = bs_icon("activity"),
+          class = "mb-3"
+        ),
+        actionButton(
           "load_Falligant",
-          "Falligant's Example Data",
+          "Large Decrease - Falligant's Example Data",
           icon = bs_icon("graph-down"),
           class = "mb-3"
         )
