@@ -43,7 +43,7 @@ ui <- page_sidebar(
         ),
         actionButton(
           "data_set_3",
-          "No Decrease",
+          "No Decrease - Authors' Constructed Data",
           icon = bs_icon("activity"),
           class = "mb-3"
         ),

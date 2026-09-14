@@ -16,12 +16,15 @@ Icon[[:cntrl:]]
 .Rapp.history
 write_ups/
 
-#Original ITSSIM App and Thurka's documentation and Other
+#Original ITSSIM App and documentation and Other
 ITSSIM Original/
 Thurka's Files/
 fix_git.sh
 *testing.r
 .posit/
+
+#Images to add back in after blinded review
+images/
 
 # --- Simulation Outputs---
 *.rds
