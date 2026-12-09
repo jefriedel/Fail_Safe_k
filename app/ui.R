@@ -1,11 +1,3 @@
-suppressPackageStartupMessages({
-  library(shiny)
-  library(bslib)
-  library(rhandsontable)
-  library(bsicons)
-})
-
-
 ui <- page_sidebar(
   title = HTML(
     "<span>Fail-Safe <i>k</i> and ITSSIM Effect Size Calculator</span>"

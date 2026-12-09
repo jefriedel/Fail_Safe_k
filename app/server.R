@@ -8,6 +8,13 @@ suppressPackageStartupMessages({
   library(tools)
 })
 
+suppressPackageStartupMessages({
+  library(shiny)
+  library(bslib)
+  library(rhandsontable)
+  library(bsicons)
+})
+
 server <- function(input, output, session) {
   tarlow_dat <- tibble(
     Behavior = c(5, 8, 5, 4, 6, 3, 4, 9, 1, 0, 2, 0, 0),
