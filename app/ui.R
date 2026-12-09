@@ -1,11 +1,3 @@
-suppressPackageStartupMessages({
-  library(shiny)
-  library(bslib)
-  library(rhandsontable)
-  library(bsicons)
-})
-
-
 ui <- page_sidebar(
   title = HTML(
     "<span>Fail-Safe <i>k</i> and ITSSIM Effect Size Calculator</span>"
@@ -82,25 +74,36 @@ ui <- page_sidebar(
       open = c("Load Data", "View Data")
     ),
   ),
-  "Output",
-  accordion(
-    accordion_panel(
-      title = HTML("Typical Fail-Safe <i>k</i>"),
-      DTOutput("app_results_tbl", width = "75%"),
-      htmlOutput("app_interpretation")
-    ),
-    accordion_panel(
-      title = HTML("Fail-Safe <i>k</i> based on text description"),
-      DTOutput("text_results_tbl", width = "75%"),
-      htmlOutput("text_interpretation")
-    ),
-    accordion_panel(
-      title = "Figure",
-      plotOutput("main_fig", width = "100%"),
-      htmlOutput("figure_warning")
-    ),
-    open = c(HTML("Typical Fail-Safe <i>k</i>"), "Figure")
+  navset_underline(
+    nav_panel(
+      title = HTML("<span>Fail-Safe <i>k</i></span>"),
+      accordion(
+        accordion_panel(
+          title = HTML("Typical Fail-Safe <i>k</i>"),
+          DTOutput("app_results_tbl", width = "75%"),
+          htmlOutput("app_interpretation")
+        ),
+        accordion_panel(
+          title = HTML("Fail-Safe <i>k</i> based on text description"),
+          DTOutput("text_results_tbl", width = "75%"),
+          htmlOutput("text_interpretation")
+        ),
+        accordion_panel(
+          title = "Figure",
+          plotOutput("main_fig", width = "100%"),
+          htmlOutput("figure_warning")
+        ),
+        open = c(HTML("Typical Fail-Safe <i>k</i>"), "Figure")
+      )
+    )
+    #,
+    # nav_panel(
+    #   title = "Future Analysis 1",
+    #   p("Outputs for the next analysis will go here and will use the same sidebar data.")
+    # ),
+    # nav_panel(
+    #   title = "Future Analysis 2",
+    #   p("Outputs for another analysis.")
+    # )
   )
-
-  # textOutput("test_text")
 )
