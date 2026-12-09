@@ -63,3 +63,6 @@ renv/library/
 renv/python/
 renv/local/
 renv/staging/
+
+#Shinylive related files
+!baseline_ittsim.rds
