@@ -10,6 +10,9 @@ library(rhandsontable)
 library(tools)
 library(FailSafeKPak)
 
+# TRUE when running in the browser (shinylive/webR), FALSE on a server
+in_browser <- grepl("emscripten", R.version$os, ignore.case = TRUE)
+
 # #Import C++ functions-----
 # sourceCpp("./scripts/theil_sen.cpp", cacheDir = "cache")
 # sourceCpp("./scripts/timesers_MC.cpp", cacheDir = "cache")

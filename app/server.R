@@ -243,7 +243,18 @@ server <- function(input, output, session) {
         Phase = LETTERS[match(Phase, unique(Phase))]
       )
 
-    sim_output <- ITTSIM(processed_data, input$seed_value)
+    withProgress(
+      message = if (in_browser) {
+        "Running simulation in your browser..."
+      } else {
+        "Running simulation..."
+      },
+      value = 0.5,
+      {
+        sim_output <- ITTSIM(processed_data, input$seed_value)
+      }
+    )
+
     sim_result(sim_output) # Saves the list globally
   })
 

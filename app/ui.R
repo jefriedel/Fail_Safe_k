@@ -74,6 +74,17 @@ ui <- page_sidebar(
       open = c("Load Data", "View Data")
     ),
   ),
+  if (in_browser) {
+    div(
+      class = "alert alert-info",
+      role = "status",
+      strong("Browser version. "),
+      "This app runs entirely in your web browser: R and the analysis were ",
+      "downloaded to your computer, and your data never leaves it. ",
+      "Calculations may take longer than the server version, and the first ",
+      "visit takes longer to download."
+    )
+  },
   navset_underline(
     nav_panel(
       title = HTML("<span>Fail-Safe <i>k</i></span>"),

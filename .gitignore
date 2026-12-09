@@ -66,3 +66,4 @@ renv/staging/
 
 #Shinylive related files
 !baseline_ittsim.rds
+/site
